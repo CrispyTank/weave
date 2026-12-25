@@ -74,26 +74,25 @@ Acceptance Criteria:
 
 ## W-1.1: Integrate Weave pipeline with the principal's custom cross-loader
 
-Status: recon done, adapter code pending principal answers
+Status: joint build/adapter verified in loader repo; real MC runtime pending
 
 Capability: Framework under test
 
 Components:
-- `src/main/java/weave/`, loader adapter, recon `docs/orchestration/W-1.1-LOADER-RECON.md`
+- `src/main/java/weave/`, recon `docs/orchestration/W-1.1-LOADER-RECON.md`; loader-side adapter
+  lives in `io.weloader.integrate.weave` in the loader repo.
 
-Context: the principal's own mod loader, hand-written, supports four surfaces: Fabric, NeoForge,
-Forge, and its own mod API. The 1.0.0-dev snapshot was delivered early and reconed: entry
-points, per-mod `ModClassLoader`, five lifecycle stages, WE/FABRIC/NEOFORGE sources; no injector
-SPI or class transform hook in code yet. Mixins from these surfaces may conflict; the principal
-requires multithreaded, conflict-isolated application. The principal reviews the Weave source, so
-the adapter and seam code must be readable, plainly named, and free of hidden behavior.
+Context: the principal's own mod loader (https://github.com/CrispyTank/we_loader), hand-written,
+surfaces WE-native, Fabric, NeoForge; legacy Forge out of scope. The loader repo's concrete SPI
+(`WeaveInjector`, `InjectorRegistry`, `InjectContext`, `ClassByteTransformer`) and
+`WeaveAdapter` are already wired. Joint `build.sh` compiles clean and `TestSuite` reports 103 CHECK
+OK: adapter mount, once-per-load transform, gate pass, callback observation, stage order, close
+release, injector isolation. Vendored weave main sources are identical to this tree. Mixins may
+conflict; the core is multithreaded and conflict-isolated; code stays readable and reviewable.
 
-Open questions: (1) does "Forge" mean NeoForge only, or is legacy Forge planned; (2) is a real
-Minecraft jar/mod target available for runtime verification; (3) the next loader drop must carry
-the concrete injector interface, registration hook, and classloader proxy signatures. Loader side
-confirmed it reserves the injector SPI: Weave adapter implements the injector interface → mounts
-to a `LoadStage` → plugs into the classloading chain; loader-side glue finishes after the Weave
-source bundle arrives.
+Open: real Minecraft jar/mod target for runtime injection; cross-surface behavior-level mixin
+conflict check; loader vendor copy to be re-vendored after the next weave bundle (it predates the
+custom license and contributors file).
 
 Acceptance Criteria:
 - Loader adapter binds the W-1.0 loader-agnostic seam to the delivered custom loader; a real mod

@@ -55,10 +55,11 @@ partially reachable, not fully blocked.
   run on JDK 17 and newer. The off-PATH Temurin JDK 17.0.21.1 at
   `/home/user/jdk/jdk-17.0.21.1+2/` is the adopted baseline compiler for this sandbox; the
   PATH Java 11 JRE is not a supported runtime. W-DEFER-001 is closed.
-- 2026-12-24 — W-1.1 recon done on the delivered WE Loader 1.0.0-dev snapshot
-  (`docs/orchestration/W-1.1-LOADER-RECON.md`): entry points, per-mod `ModClassLoader`, five
-  lifecycle stages, WE/FABRIC/NEOFORGE sources. No injector SPI or class-transform hook in code
-  yet; open questions: Forge meaning, SPI vs. wrap approach, real MC/mod target availability.
+- 2026-12-25 — W-1.1 recon on the loader repo (`github.com/CrispyTank/we_loader`,
+  `docs/orchestration/W-1.1-LOADER-RECON.md`): concrete SPI (`WeaveInjector`,
+  `InjectorRegistry`, `InjectContext`, `ClassByteTransformer`) and loader-side `WeaveAdapter`
+  already wired; joint `build.sh` compiles clean and `TestSuite` reports 103 CHECK OK. Real
+  Minecraft/mod runtime injection remains pending; legacy Forge out of scope.
 - 2026-12-24 — 1.0 scope (ADR-0004): loader-agnostic core; ASM 9.7 vendored at
   `libs/asm-9.7.jar` (BSD-3-Clause, sha1 `073d7b3086e14beb604ced229c302feff6449723`);
   1.0 verified against a synthetic MC-mod-like target. Real mod-loader runtime injection is
