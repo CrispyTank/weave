@@ -1,0 +1,10 @@
+ACCESS.local.*
+.env*
+*.class
+target/
+build/
+.gradle/
+*.log
+reference/
+dist/
+.tmp-tool-results/

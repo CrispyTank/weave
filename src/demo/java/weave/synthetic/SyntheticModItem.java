@@ -1,0 +1,64 @@
+package weave.synthetic;
+
+/**
+ * Synthetic MC-mod-like target for the W-1.0 pipeline verification.
+ *
+ * <p>Plain POJO mirroring a mod item / use handler: a private instance field,
+ * a private static field, a private instance method, a private static method,
+ * and a public observable/cancelable use handler with an ordered side-effect
+ * log. This class contains no framework code; Weave transforms it in an
+ * isolated loader during the verification runner.</p>
+ *
+ * <p>This target stands in for a Minecraft item/use handler only for sandbox
+ * verification. It is not a Minecraft class, and no Minecraft or mod-loader
+ * runtime is involved.</p>
+ */
+public class SyntheticModItem {
+
+    private int instanceDurability = 100;
+    private static int staticUses = 0;
+    private final StringBuilder history = new StringBuilder();
+
+    private int multiplyBy(int factor) {
+        return instanceDurability * factor;
+    }
+
+    private static String staticPrefix(String label) {
+        return "static:" + label;
+    }
+
+    /**
+     * Public use handler, analogous to a mod item's use method. Records an
+     * ordered side effect and increments the static use counter before
+     * returning the remaining durability.
+     *
+     * @param charge amount consumed on use
+     * @return remaining durability after the use
+     */
+    public int useOn(int charge) {
+        history.append("use:").append(charge).append(';');
+        staticUses++;
+        return instanceDurability - charge;
+    }
+
+    /**
+     * @return a plain description string subject to return-modify interception
+     */
+    public String describe() {
+        return "synthetic";
+    }
+
+    /**
+     * @return ordered side-effect log recorded by {@link #useOn(int)}
+     */
+    public String history() {
+        return history.toString();
+    }
+
+    /**
+     * @return number of recorded static uses
+     */
+    public static int staticUseCount() {
+        return staticUses;
+    }
+}
