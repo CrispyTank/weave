@@ -10,13 +10,16 @@ ledger, and governance records.
 
 - **Core:** a reusable, descriptor-driven ASM pipeline under `src/main/java/weave/`:
   public facade/registry, ordered transform pipeline, accessor / invoker /
-  HEAD / RETURN_MODIFY / CANCEL transformers, validity gate, and loader hook.
+  HEAD / RETURN_MODIFY / CANCEL / THROW transformers, validity gate, and loader hook.
   Bindings are registered by matcher + descriptor; adding a new target does
   not require editing transformer internals.
 - **Verified:** the pipeline runs end-to-end against the synthetic target
   `weave.synthetic.SyntheticModItem` in an isolated loader. The standalone
-  runner reports 27/27 observations (single-thread accessor/invoker/interception
+  runner reports 32/32 observations (single-thread accessor/invoker/interception
   + an 8-thread concurrent registration/load/use probe; once-per-load confirmed).
+  The observation log is bounded (oldest evicted past capacity, configurable);
+  THROW hooks catch an escaping exception and the callback may rethrow it
+  unchanged or swallow it with a replacement return.
 - **Toolchain:** JDK 17 baseline per ADR-0003 (`/home/user/jdk/jdk-17.0.21.1+2/`,
   `--release 17`); the PATH Java 11 JRE is not a supported runtime. The only
   third-party dependency is the vendored ASM 9.7 jar (BSD-3-Clause).

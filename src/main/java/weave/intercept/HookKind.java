@@ -19,5 +19,11 @@ public enum HookKind {
     CANCEL,
 
     /** Observes/redirects a nested method call made inside the target. */
-    WRAP
+    WRAP,
+
+    /**
+     * Observes an exception escaping the target body; the callback may swallow it
+     * and supply a replacement return, or leave it to be rethrown unchanged.
+     */
+    THROW
 }

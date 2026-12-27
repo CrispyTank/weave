@@ -61,4 +61,25 @@ public class SyntheticModItem {
     public static int staticUseCount() {
         return staticUses;
     }
+
+    /**
+     * Divides durability by the divisor; throws on a zero divisor so a THROW
+     * hook has an escaping exception to observe.
+     *
+     * @param divisor divisor supplied by the caller
+     * @return durability divided by the divisor
+     */
+    public int riskyDivide(int divisor) {
+        if (divisor == 0) {
+            throw new IllegalStateException("zero divisor");
+        }
+        return instanceDurability / divisor;
+    }
+
+    /**
+     * @return never returns; always throws, for the swallowing THROW probe
+     */
+    public String riskyText() {
+        throw new IllegalStateException("boom-text");
+    }
 }

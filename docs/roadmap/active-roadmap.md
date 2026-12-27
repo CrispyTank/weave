@@ -72,6 +72,28 @@ Acceptance Criteria:
   transform, immutable byte snapshots; verified by a multi-threaded probe.
 - Real Minecraft/mod-loader injection remains deferred; WRAP stays a NOT EXECUTED contract.
 
+## W-1.2: Bounded observation log + THROW exception hook
+
+Status: implemented, gate clean / runner 32/32
+
+Capability: Framework under test · Test harness
+
+Components:
+- `src/main/java/weave/intercept/` (bounded dispatcher, `THROW` hook kind)
+- `src/main/java/weave/internal/InterceptorTransformer.java` (THROW try/catch emitter)
+- synthetic target + runner under `src/demo/`
+
+Acceptance Criteria:
+- Observation log is bounded: oldest entry evicted past capacity; capacity readable and settable;
+  non-positive capacity rejected; reset clears count and log.
+- THROW hook wraps the target body in a try/catch `Throwable`; the generated handler dispatches the
+  escaping throwable to the registered callback; passThrough rethrows it unchanged; a
+  return-modify outcome swallows it and returns the replacement value.
+- Verified end-to-end on the synthetic target in an isolated loader; concurrency probe stays green.
+
+Open: N5 SafeClassWriter common-superclass resolution from a `ClassBytesSource`-backed superclass
+map without forcing host class loading; SafeClassWriter currently falls back to `Object`.
+
 ## W-1.1: Integrate Weave pipeline with the principal's custom cross-loader
 
 Status: joint build/adapter verified in loader 2.0.0 (`53ba8d9`); real MC runtime pending

@@ -153,6 +153,12 @@ public final class SyntheticVerificationRunner {
                 "useOn", "(I)I", HookKind.CANCEL,
                 context -> cancelNext.get() ? InterceptionOutcome.cancel()
                         : InterceptionOutcome.passThrough());
+        framework.registerInterceptor("throw-observe", matcher, MixinPhase.BEFORE_TARGET, 9,
+                "riskyDivide", "(I)I", HookKind.THROW,
+                context -> InterceptionOutcome.passThrough());
+        framework.registerInterceptor("throw-swallow", matcher, MixinPhase.BEFORE_TARGET, 10,
+                "riskyText", "()Ljava/lang/String;", HookKind.THROW,
+                context -> InterceptionOutcome.modifyReturn("recovered"));
     }
 
     private void runSingleThreadObservations(WeaveFramework framework, AtomicBoolean cancelNext,
@@ -223,6 +229,38 @@ public final class SyntheticVerificationRunner {
         check("CANCEL suppressed history side effect", historyBefore, historyAfter);
         int staticAfterCancel = (int) invokeStatic(target, "staticUseCount");
         check("CANCEL suppressed static increment", staticBeforeCancel, staticAfterCancel);
+
+        // THROW: observer records the escaping exception and leaves it to rethrow.
+        Throwable thrown;
+        try {
+            invoke(target, instance, "riskyDivide", 0);
+            thrown = null;
+        } catch (Throwable t) {
+            thrown = t;
+        }
+        check("THROW default rethrows the original exception", true,
+                thrown instanceof IllegalStateException);
+        InterceptionObservation throwObs = InterceptorDispatcher.last("throw-observe");
+        check("THROW observation captured the throwable", true,
+                throwObs != null && throwObs.capturedReturn() instanceof IllegalStateException);
+        Throwable cap = throwObs == null ? null
+                : (throwObs.capturedReturn() instanceof Throwable t ? t : null);
+        check("THROW captured exception message", "zero divisor",
+                cap instanceof IllegalStateException ? cap.getMessage() : null);
+
+        // THROW: callback swallows the exception and supplies a replacement return.
+        String recovered = (String) invoke(target, instance, "riskyText");
+        check("THROW swallowed with replacement return", "recovered", recovered);
+
+        // Bounded observation log: shrink retention and confirm oldest entries evict.
+        int savedCapacity = InterceptorDispatcher.capacity();
+        InterceptorDispatcher.setCapacity(3);
+        for (int i = 0; i < 8; i++) {
+            invoke(target, instance, "useOn", i);
+        }
+        check("bounded log retains no more than capacity", 3,
+                InterceptorDispatcher.observations().size());
+        InterceptorDispatcher.setCapacity(savedCapacity);
 
         // Reload identity recorded; 1.0 reports reload UNSUPPORTED.
         ReloadIdentity identity = loader.identityOf(TARGET_INTERNAL);
