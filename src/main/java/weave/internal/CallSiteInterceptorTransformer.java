@@ -20,17 +20,19 @@ import java.util.Set;
  * ASM-backed transformer for call-site interceptors ({@link HookKind#REDIRECT}
  * and {@link HookKind#MODIFY_ARG}).
  *
- * <p>For each matched internal call inside the enclosing target method, a
- * generated stub method on the target class carries the original call
- * descriptor; the matched invocation in the body is rewritten to invoke that
- * stub instead. The stub dispatches to the host-side dispatcher: a redirect
- * stub returns the callback's replacement and skips the original call, while a
- * modify-argument stub adjusts one matched argument and then calls the original
- * target.</p>
+ * <p>For each matched internal call inside the enclosing target method, a generated
+ * <em>static</em> synthetic stub on the target class carries the call shape; the
+ * matched invocation in the body is rewritten to invoke that stub statically.
+ * The stub dispatches to the host-side dispatcher: a redirect stub returns the
+ * callback's replacement and skips the original call, while a modify-argument
+ * stub adjusts one matched argument and then calls the original target.</p>
  *
- * <p>Because the stub descriptor equals the original call descriptor, the
- * operand stack at the swapped invocation stays type-compatible; no body-local
- * slot splicing is required.</p>
+ * <p>The stub is always static. For an original instance call, the original
+ * receiver is passed to the stub as an explicit first parameter rather than
+ * bound to the stub's {@code this}; this keeps the receiver on the operand
+ * stack type-compatible even when the receiver is not an instance of the target
+ * class (an external-object call). A static call carries no receiver parameter.
+ * No body-local slot splicing is required.</p>
  *
  * @since 17
  */
@@ -85,10 +87,6 @@ public final class CallSiteInterceptorTransformer implements Transformer {
         }
 
         String stubName = GeneratedMemberNames.qualify(stubBaseName(binding));
-        String stubKey = stubName + binding.callDescriptor();
-        if (existingMethods.contains(stubKey)) {
-            return TransformResult.declined(bytes, "generated stub already exists: " + stubName);
-        }
 
         InterceptorDispatcher.attachTarget(binding.id(), context.targetInternalName());
 
@@ -103,14 +101,16 @@ public final class CallSiteInterceptorTransformer implements Transformer {
                         signature, exceptions);
                 if (name.equals(binding.methodName())
                         && descriptor.equals(binding.methodDescriptor())) {
-                    return new EnclosingMethodVisitor(delegate, binding, owner, visitor);
+                    return new EnclosingMethodVisitor(delegate, binding, owner, stubName, visitor);
                 }
                 return delegate;
             }
 
             @Override
             public void visitEnd() {
-                emitStub(this.cv, owner, visitor);
+                if (!unsupportedInterface(visitor)) {
+                    emitStub(this.cv, owner, visitor);
+                }
                 super.visitEnd();
             }
         }, 0);
@@ -120,7 +120,19 @@ public final class CallSiteInterceptorTransformer implements Transformer {
                     "matched internal call not found: " + binding.callOwner() + "."
                             + binding.callName() + binding.callDescriptor());
         }
+        if (unsupportedInterface(visitor)) {
+            return TransformResult.declined(bytes,
+                    "MODIFY_ARG does not yet support interface calls");
+        }
+        if (existingMethods.contains(stubName + stubDescriptor(visitor.isInstanceCall()))) {
+            return TransformResult.declined(bytes, "generated stub already exists: " + stubName);
+        }
         return TransformResult.transformed(writer.toByteArray());
+    }
+
+    private boolean unsupportedInterface(CallSiteVisitor visitor) {
+        return binding.hookKind() == HookKind.MODIFY_ARG
+                && visitor.originalOpcode() == Opcodes.INVOKEINTERFACE;
     }
 
     private static String stubBaseName(InterceptorBinding binding) {
@@ -129,8 +141,28 @@ public final class CallSiteInterceptorTransformer implements Transformer {
     }
 
     /**
-     * Records facts observed in the enclosing method body so the stub emitted at
-     * {@code visitEnd} matches the original call's static/instance shape.
+     * The static stub descriptor: an instance call prepends the original receiver
+     * as an explicit first parameter; a static call keeps the original descriptor.
+     *
+     * @param instanceCall whether the original matched call is an instance call
+     * @return JVM descriptor of the generated static stub
+     */
+    private String stubDescriptor(boolean instanceCall) {
+        Type returnType = Type.getReturnType(binding.callDescriptor());
+        Type[] originalArgs = Type.getArgumentTypes(binding.callDescriptor());
+        if (!instanceCall) {
+            return Type.getMethodDescriptor(returnType, originalArgs);
+        }
+        Type receiver = Type.getObjectType(binding.callOwner());
+        Type[] stubArgs = new Type[originalArgs.length + 1];
+        stubArgs[0] = receiver;
+        System.arraycopy(originalArgs, 0, stubArgs, 1, originalArgs.length);
+        return Type.getMethodDescriptor(returnType, stubArgs);
+    }
+
+    /**
+     * Records facts observed in the enclosing method body so the emitted stub
+     * matches the original call's static/instance shape.
      */
     private static final class CallSiteVisitor {
         private boolean matched;
@@ -152,8 +184,8 @@ public final class CallSiteInterceptorTransformer implements Transformer {
             return matched;
         }
 
-        boolean originalIsStatic() {
-            return originalOpcode == Opcodes.INVOKESTATIC;
+        boolean isInstanceCall() {
+            return originalOpcode != Opcodes.INVOKESTATIC;
         }
 
         int originalOpcode() {
@@ -165,13 +197,15 @@ public final class CallSiteInterceptorTransformer implements Transformer {
 
         private final InterceptorBinding binding;
         private final String targetOwner;
+        private final String stubName;
         private final CallSiteVisitor facts;
 
         EnclosingMethodVisitor(MethodVisitor delegate, InterceptorBinding binding,
-                               String targetOwner, CallSiteVisitor facts) {
+                               String targetOwner, String stubName, CallSiteVisitor facts) {
             super(Opcodes.ASM9, delegate);
             this.binding = binding;
             this.targetOwner = targetOwner;
+            this.stubName = stubName;
             this.facts = facts;
         }
 
@@ -183,52 +217,68 @@ public final class CallSiteInterceptorTransformer implements Transformer {
                     && descriptor.equals(binding.callDescriptor());
             if (matches) {
                 facts.recordMatch(opcode);
-                String stubName = GeneratedMemberNames.qualify(stubBaseName(binding));
-                super.visitMethodInsn(opcode, targetOwner, stubName, descriptor, false);
+                boolean instanceCall = opcode != Opcodes.INVOKESTATIC;
+                String stubDescriptor = stubDescriptorFor(binding, instanceCall);
+                // The stub is a synthetic static method on the target class; the
+                // receiver (if any) stays on the stack as an explicit first argument.
+                super.visitMethodInsn(Opcodes.INVOKESTATIC, targetOwner, stubName,
+                        stubDescriptor, false);
                 return;
             }
             super.visitMethodInsn(opcode, owner, name, descriptor, isInterface);
         }
+
+        private static String stubDescriptorFor(InterceptorBinding binding, boolean instanceCall) {
+            Type returnType = Type.getReturnType(binding.callDescriptor());
+            Type[] originalArgs = Type.getArgumentTypes(binding.callDescriptor());
+            if (!instanceCall) {
+                return Type.getMethodDescriptor(returnType, originalArgs);
+            }
+            Type receiver = Type.getObjectType(binding.callOwner());
+            Type[] stubArgs = new Type[originalArgs.length + 1];
+            stubArgs[0] = receiver;
+            System.arraycopy(originalArgs, 0, stubArgs, 1, originalArgs.length);
+            return Type.getMethodDescriptor(returnType, stubArgs);
+        }
     }
 
     private void emitStub(ClassVisitor cv, String owner, CallSiteVisitor facts) {
-        Type[] argTypes = Type.getArgumentTypes(binding.callDescriptor());
+        Type[] callArgs = Type.getArgumentTypes(binding.callDescriptor());
         Type returnType = Type.getReturnType(binding.callDescriptor());
-        boolean isStatic = facts.originalIsStatic();
+        boolean instanceCall = facts.isInstanceCall();
         String stubName = GeneratedMemberNames.qualify(stubBaseName(binding));
-        int access = Opcodes.ACC_PUBLIC | (isStatic ? Opcodes.ACC_STATIC : 0);
 
-        MethodVisitor mv = cv.visitMethod(access, stubName, binding.callDescriptor(),
-                null, null);
+        MethodVisitor mv = cv.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
+                stubName, stubDescriptor(instanceCall), null, null);
         mv.visitCode();
 
         if (binding.hookKind() == HookKind.REDIRECT) {
-            emitRedirectStub(mv, argTypes, returnType, isStatic);
+            emitRedirectStub(mv, callArgs, returnType, instanceCall);
         } else {
-            emitModifyArgStub(mv, argTypes, facts.originalOpcode(), isStatic);
+            emitModifyArgStub(mv, callArgs, facts.originalOpcode(), instanceCall);
         }
         BytecodeSupport.emitReturn(mv, returnType);
         mv.visitMaxs(0, 0);
         mv.visitEnd();
     }
 
-    private void emitRedirectStub(MethodVisitor mv, Type[] argTypes, Type returnType,
-                                  boolean isStatic) {
-        int receiverCount = isStatic ? 0 : 1;
-        int total = argTypes.length + receiverCount;
+    private void emitRedirectStub(MethodVisitor mv, Type[] callArgs, Type returnType,
+                                  boolean instanceCall) {
+        int receiverCount = instanceCall ? 1 : 0;
+        int total = callArgs.length + receiverCount;
         mv.visitLdcInsn(binding.id());
         pushInt(mv, total);
         mv.visitTypeInsn(Opcodes.ANEWARRAY, "java/lang/Object");
 
         int arrayIndex = 0;
-        if (!isStatic) {
+        if (instanceCall) {
             mv.visitInsn(Opcodes.DUP);
             pushInt(mv, arrayIndex++);
             mv.visitVarInsn(Opcodes.ALOAD, 0);
             mv.visitInsn(Opcodes.AASTORE);
         }
-        int slot = isStatic ? 0 : 1;
-        for (Type arg : argTypes) {
+        int slot = instanceCall ? 1 : 0;
+        for (Type arg : callArgs) {
             mv.visitInsn(Opcodes.DUP);
             pushInt(mv, arrayIndex++);
             BytecodeSupport.loadArgument(mv, slot, arg);
@@ -244,14 +294,14 @@ public final class CallSiteInterceptorTransformer implements Transformer {
         }
     }
 
-    private void emitModifyArgStub(MethodVisitor mv, Type[] argTypes,
-                                   int originalOpcode, boolean isStatic) {
-        int slot = isStatic ? 0 : 1;
-        if (!isStatic) {
+    private void emitModifyArgStub(MethodVisitor mv, Type[] callArgs,
+                                   int originalOpcode, boolean instanceCall) {
+        int slot = instanceCall ? 1 : 0;
+        if (instanceCall) {
             mv.visitVarInsn(Opcodes.ALOAD, 0);
         }
-        for (int i = 0; i < argTypes.length; i++) {
-            Type arg = argTypes[i];
+        for (int i = 0; i < callArgs.length; i++) {
+            Type arg = callArgs[i];
             if (i == binding.callArgIndex()) {
                 mv.visitLdcInsn(binding.id());
                 BytecodeSupport.loadArgument(mv, slot, arg);
@@ -271,7 +321,7 @@ public final class CallSiteInterceptorTransformer implements Transformer {
                     "MODIFY_ARG does not yet support interface calls: " + originalOpcode);
         };
         mv.visitMethodInsn(invokeOpcode, binding.callOwner(), binding.callName(),
-                binding.callDescriptor(), originalOpcode == Opcodes.INVOKEINTERFACE);
+                binding.callDescriptor(), false);
     }
 
     private static void pushInt(MethodVisitor mv, int value) {

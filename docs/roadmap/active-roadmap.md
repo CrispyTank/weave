@@ -94,6 +94,34 @@ Acceptance Criteria:
 Open: N5 SafeClassWriter common-superclass resolution from a `ClassBytesSource`-backed superclass
 map without forcing host class loading; SafeClassWriter currently falls back to `Object`.
 
+## W-2.1: Review hardening — deterministic order, HEAD chaining, static receiver stub
+
+Status: implemented, gate clean / runner 43/43
+
+Capability: Framework under test · Test harness
+
+Components:
+- `src/main/java/weave/core/TransformPipeline.java` (phase → order → binding-ID tie-break; HEAD grouping)
+- `src/main/java/weave/internal/CombinedHeadTransformer.java` (single-pass HEAD visitor)
+- `src/main/java/weave/internal/CallSiteInterceptorTransformer.java` (static stub, explicit receiver, interface decline)
+- synthetic target, collaborators and runner under `src/demo/`
+
+Acceptance Criteria:
+- Bindings with equal phase and order resolve by binding ID, so the chain order is deterministic
+  regardless of concurrent registration order.
+- Multiple HEAD hooks bound to the same method fire in declared (priority) order; the prepend
+  reversal that placed the later-applied callback first is fixed.
+- REDIRECT / MODIFY_ARG stubs are synthetic static methods; the receiver is an explicit first
+  argument, keeping an external-object receiver type-compatible instead of binding it to the stub
+  `this`.
+- A MODIFY_ARG binding against an `INVOKEINTERFACE` call returns a declined result and leaves the
+  original bytes unchanged, rather than throwing during stub generation.
+- New probes cover: external-object REDIRECT receiver/argument capture, external static
+  MODIFY_ARG, graceful interface-call decline, and same-method HEAD order + ID tie-break.
+
+Open: MODIFY_ARG on interface calls remains declined (not implemented); the other deferred
+injectors listed under W-2.0 stay deferred.
+
 ## W-2.0: Call-site interceptors + constructor HEAD
 
 Status: implemented, gate clean / runner 37/37

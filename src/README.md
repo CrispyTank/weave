@@ -10,7 +10,8 @@
     (`GeneratedMemberNames`).
   - `registry/` — immutable accessor/invoker/interceptor binding records.
   - `internal/` — ASM-backed transformers (accessor, invoker, interceptor,
-    call-site redirect / modify-argument) and bytecode emit helpers; not part of the public API.
+    combined HEAD, call-site redirect / modify-argument) and bytecode emit
+    helpers; not part of the public API.
   - `intercept/` — hook kinds, callback shape, host-side dispatcher and
     immutable observation records.
   - `loading/` — loader hook, transforming loader, class bytes source, reload
@@ -34,7 +35,7 @@
 
 - Core pipeline: compiled clean under the JDK 17 baseline (`--release 17`
   `-Xlint:all`) via `scripts/check.sh`; exercised end-to-end against the
-  synthetic target in an isolated loader by the runner (37/37 observations,
+  synthetic target in an isolated loader by the runner (43/43 observations,
   including the 8-thread concurrency probe).
 - Demo POJOs: compiled and runtime-smoke-tested (JDK 17, 18/18 smoke checks
   green); no Weave transform is applied to them.

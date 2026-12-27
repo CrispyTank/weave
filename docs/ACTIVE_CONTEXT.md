@@ -7,13 +7,18 @@ Last rewritten: 2026-12-27
 
 ## Current Focus
 
-W-2.0 injector expansion on the ASM-backed core (synthetic MC-mod-like target in an isolated
-loader, ADR-0004). This round added REDIRECT and MODIFY_ARG call-site interceptors: a generated
-stub carrying the original call descriptor swaps the matched internal invoke; the redirect stub
-returns the callback's replacement and skips the original call, the modify-argument stub proceeds
-with the callback-adjusted argument. HEAD hooks also apply to constructors (`<init>`). Earlier
-rounds delivered the bounded observation log and THROW exception hook. Runner reports 37/37
-observations, 8-thread concurrency probe green; gate compiles clean on `--release 17 -Xlint:all`.
+W-2.1 review-hardening on the ASM-backed core (synthetic MC-mod-like target in an isolated
+loader, ADR-0004). A cold code review flagged three issues, all fixed and retested: (1) bindings
+resolve by a deterministic phase → order → registration-ID tie-break instead of relying on
+concurrent registration order; (2) multiple HEAD hooks on one method are grouped into one
+combined visitor and fire in declared order, fixing the prepend reversal that previously made
+later-applied HEAD callbacks run first; (3) call-site stubs are synthetic static methods that
+take the receiver as an explicit first argument, so an external-object receiver stays
+type-compatible rather than being bound to the stub's `this`; a MODIFY_ARG binding against an
+`INVOKEINTERFACE` call is declined gracefully instead of failing in stub generation. Earlier
+rounds delivered the bounded observation log, THROW hook, REDIRECT / MODIFY_ARG interceptors,
+and constructor HEAD hooks. Runner reports 43/43 observations, 8-thread concurrency probe green;
+gate compiles clean on `--release 17 -Xlint:all`.
 W-1.1 adapter integration is jointly verified against the loader repo
 (`github.com/CrispyTank/we_loader`, loader 2.0.0 main `53ba8d9`): offline build.sh compiles WE +
 weave clean and `TestSuite` reports 234 CHECK OK / 0 fail. SPI/adapter unchanged; vendor sources
@@ -26,7 +31,8 @@ remains unverified.
 | --- | --- | --- |
 | W-1.0 core pipeline | Closed, pushed to GitHub main | None |
 | Bounded log + THROW hook | Closed, gate 0 / runner green | Real MC jar/mod target |
-| REDIRECT / MODIFY_ARG + constructor HEAD | This round, gate 0 / runner 37/37 | Real MC jar/mod target |
+| REDIRECT / MODIFY_ARG + constructor HEAD | Closed, gate 0 / runner green | Real MC jar/mod target |
+| Review hardening: tie-break, HEAD order, static receiver stub, interface decline | This round, gate 0 / runner 43/43 | Real MC jar/mod target |
 | N5 SafeClassWriter parent resolution | Open, not started | ClassBytesSource-backed superclass map without host class loading |
 | ModifyVariable / WrapOperation / shadow / field redirect | Open, not started | Target bytecode slots and field-access matching |
 | W-1.1 loader integration | Joint build/adapter verified in loader repo | Real MC jar/mod target; cross-surface mixin behavior conflicts |

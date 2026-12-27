@@ -6,7 +6,7 @@ holds the reusable core pipeline, the synthetic verification target and
 runner, the test harness scaffold, characterization-test plans, review
 ledger, and governance records.
 
-## Current status (W-2.0)
+## Current status (W-2.1)
 
 - **Core:** a reusable, descriptor-driven ASM pipeline under `src/main/java/weave/`:
   public facade/registry, ordered transform pipeline, accessor / invoker /
@@ -16,13 +16,18 @@ ledger, and governance records.
   not require editing transformer internals.
 - **Verified:** the pipeline runs end-to-end against the synthetic target
   `weave.synthetic.SyntheticModItem` in an isolated loader. The standalone
-  runner reports 37/37 observations (single-thread accessor/invoker/interception
+  runner reports 43/43 observations (single-thread accessor/invoker/interception
   + an 8-thread concurrent registration/load/use probe; once-per-load confirmed).
   The observation log is bounded (oldest evicted past capacity, configurable);
   THROW hooks catch an escaping exception and the callback may rethrow it
   unchanged or swallow it with a replacement return.
   REDIRECT skips a matched internal call and returns the callback's replacement;
   MODIFY_ARG proceeds with the callback-adjusted argument to the original call.
+  Bindings resolve in a deterministic phase → order → registration-ID order;
+  multiple HEAD hooks on one method fire in declared order; call-site stubs are
+  synthetic static methods that take the receiver as an explicit first argument,
+  so an external-object receiver stays type-compatible; a MODIFY_ARG binding
+  against an interface call is declined gracefully.
 - **Toolchain:** JDK 17 baseline per ADR-0003 (`/home/user/jdk/jdk-17.0.21.1+2/`,
   `--release 17`); the PATH Java 11 JRE is not a supported runtime. The only
   third-party dependency is the vendored ASM 9.7 jar (BSD-3-Clause).
@@ -31,10 +36,11 @@ ledger, and governance records.
   remain NOT EXECUTED (placeholder classes compile, but no JUnit assertion has
   been loaded or run).
 - **Deferred:** WRAP nested-call wrap; `@ModifyVariable` local-variable hook;
-  field-access redirect; shadow bindings; `@WrapOperation`; SafeClassWriter
-  common-superclass resolution from a byte source (currently falls back to
-  `Object`); real Minecraft / Fabric / NeoForge / Forge runtime injection;
-  reload redefinition. No Minecraft or mod-loader compatibility is claimed.
+  field-access redirect; shadow bindings; `@WrapOperation`; MODIFY_ARG on
+  interface (`INVOKEINTERFACE`) calls; SafeClassWriter common-superclass
+  resolution from a byte source (currently falls back to `Object`); real
+  Minecraft / Fabric / NeoForge / Forge runtime injection; reload redefinition.
+  No Minecraft or mod-loader compatibility is claimed.
 - **W-1.1 integration:** the adapter seam is jointly verified against the principal's custom
   loader (repo `CrispyTank/we_loader`, loader 2.0.0 `53ba8d9`): offline joint build compiles clean
   and the loader's built-in suite reports 234 CHECK OK / 0 fail against this tree's vendored core.

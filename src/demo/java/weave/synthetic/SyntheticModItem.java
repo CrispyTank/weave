@@ -18,6 +18,8 @@ public class SyntheticModItem {
     private int instanceDurability = 100;
     private static int staticUses = 0;
     private final StringBuilder history = new StringBuilder();
+    private final ExternalHelper helper = new ExternalHelper();
+    private final Extender extender = new ExtenderImpl();
 
     /**
      * Explicit no-arg constructor retained so a HEAD hook can be injected into
@@ -110,5 +112,47 @@ public class SyntheticModItem {
      */
     public String composed(String label) {
         return staticPrefix(label);
+    }
+
+    /**
+     * Instance call on an external {@link ExternalHelper} receiver; a REDIRECT
+     * / MODIFY_ARG probe for the external-receiver (non-{@code this}) case.
+     *
+     * @param value input value passed to the helper
+     * @return the helper's result
+     */
+    public int callExternalScale(int value) {
+        return helper.scale(value);
+    }
+
+    /**
+     * Static call on the {@link ExternalHelper} class; a MODIFY_ARG probe for an
+     * external-owner static call.
+     *
+     * @param label input label passed to the helper
+     * @return the helper's result
+     */
+    public String callExternalPrefix(String label) {
+        return ExternalHelper.prefix(label);
+    }
+
+    /**
+     * Interface-typed call; a MODIFY_ARG binding against it is declined gracefully.
+     *
+     * @param input raw input
+     * @return the extender's original result
+     */
+    public String callExtender(String input) {
+        return extender.transform(input);
+    }
+
+    /**
+     * Target for two HEAD hooks registered together, verifying their runtime
+     * callback order matches the declared order.
+     *
+     * @return a constant marker
+     */
+    public String twoHeads() {
+        return "ok";
     }
 }

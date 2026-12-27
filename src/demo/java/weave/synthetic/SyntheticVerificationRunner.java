@@ -172,6 +172,35 @@ public final class SyntheticVerificationRunner {
         framework.registerInterceptor("head-constructor", matcher, MixinPhase.BEFORE_TARGET, 13,
                 "<init>", "()V", HookKind.HEAD,
                 context -> InterceptionOutcome.passThrough());
+
+        String helper = "weave/synthetic/ExternalHelper";
+        framework.registerCallInterceptor("redirect-external", matcher, MixinPhase.BEFORE_TARGET,
+                14, "callExternalScale", "(I)I", HookKind.REDIRECT, helper, "scale", "(I)I", -1,
+                context -> InterceptionOutcome.modifyReturn(42));
+        framework.registerCallInterceptor("modify-external-prefix", matcher, MixinPhase.BEFORE_TARGET,
+                15, "callExternalPrefix", "(Ljava/lang/String;)Ljava/lang/String;",
+                HookKind.MODIFY_ARG, helper, "prefix", "(Ljava/lang/String;)Ljava/lang/String;", 0,
+                context -> InterceptionOutcome.modifyReturn("ADJ"));
+        framework.registerCallInterceptor("interface-decline", matcher, MixinPhase.BEFORE_TARGET,
+                16, "callExtender", "(Ljava/lang/String;)Ljava/lang/String;",
+                HookKind.MODIFY_ARG, "weave/synthetic/Extender", "transform",
+                "(Ljava/lang/String;)Ljava/lang/String;", 0,
+                context -> InterceptionOutcome.modifyReturn("WON'T APPLY"));
+
+        framework.registerInterceptor("head-order-A", matcher, MixinPhase.BEFORE_TARGET, 20,
+                "twoHeads", "()Ljava/lang/String;", HookKind.HEAD,
+                context -> InterceptionOutcome.passThrough());
+        framework.registerInterceptor("head-order-B", matcher, MixinPhase.BEFORE_TARGET, 21,
+                "twoHeads", "()Ljava/lang/String;", HookKind.HEAD,
+                context -> InterceptionOutcome.passThrough());
+        // Same phase and order: registration order is reversed, the id tie-break
+        // must still resolve to a deterministic a-tie before b-tie order.
+        framework.registerInterceptor("b-tie", matcher, MixinPhase.BEFORE_TARGET, 22,
+                "twoHeads", "()Ljava/lang/String;", HookKind.HEAD,
+                context -> InterceptionOutcome.passThrough());
+        framework.registerInterceptor("a-tie", matcher, MixinPhase.BEFORE_TARGET, 22,
+                "twoHeads", "()Ljava/lang/String;", HookKind.HEAD,
+                context -> InterceptionOutcome.passThrough());
     }
 
     private void runSingleThreadObservations(WeaveFramework framework, AtomicBoolean cancelNext,
@@ -283,6 +312,33 @@ public final class SyntheticVerificationRunner {
         InterceptionObservation modifyObs = InterceptorDispatcher.last("modify-prefix");
         check("MODIFY_ARG captured original argument", "x",
                 modifyObs == null ? null : modifyObs.capturedReturn());
+
+        // REDIRECT on an external-object receiver: the receiver is not this target.
+        int extRedirected = (int) invoke(target, instance, "callExternalScale", 5);
+        check("REDIRECT external receiver returns callback replacement", 42, extRedirected);
+        InterceptionObservation extRedirectObs = InterceptorDispatcher.last("redirect-external");
+        check("REDIRECT external receiver captured receiver and argument", true,
+                extRedirectObs != null && extRedirectObs.arguments().size() == 2);
+
+        // MODIFY_ARG on an external-owner static call proceeds with the adjusted argument.
+        String extPrefix = (String) invoke(target, instance, "callExternalPrefix", "x");
+        check("MODIFY_ARG external static call uses adjusted argument", "ext:ADJ", extPrefix);
+
+        // MODIFY_ARG against an interface call is declined gracefully: original body runs.
+        String extenderOriginal = (String) invoke(target, instance, "callExtender", "x");
+        check("MODIFY_ARG interface call declined, original result preserved", "impl:x",
+                extenderOriginal);
+
+        // Two HEAD hooks on the same method fire in declared (A then B) order.
+        invoke(target, instance, "twoHeads");
+        List<InterceptionObservation> all = InterceptorDispatcher.observations();
+        int idxA = indexOfObservation(all, "head-order-A");
+        int idxB = indexOfObservation(all, "head-order-B");
+        check("HEAD A fires before HEAD B", true, idxA >= 0 && idxB > idxA);
+        int idATie = indexOfObservation(all, "a-tie");
+        int idBTie = indexOfObservation(all, "b-tie");
+        check("same-order HEAD bindings resolve by id tie-break", true,
+                idATie >= 0 && idBTie > idATie);
 
         // Bounded observation log: shrink retention and confirm oldest entries evict.
         int savedCapacity = InterceptorDispatcher.capacity();
@@ -432,6 +488,16 @@ public final class SyntheticVerificationRunner {
             }
         }
         throw new NoSuchMethodError(name + " with " + argCount + " parameter(s)");
+    }
+
+    private static int indexOfObservation(List<InterceptionObservation> observations,
+                                          String bindingId) {
+        for (int i = 0; i < observations.size(); i++) {
+            if (observations.get(i).bindingId().equals(bindingId)) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     private void check(String label, Object expected, Object observed) {
