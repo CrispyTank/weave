@@ -74,7 +74,7 @@ Acceptance Criteria:
 
 ## W-1.1: Integrate Weave pipeline with the principal's custom cross-loader
 
-Status: joint build/adapter verified in loader repo; real MC runtime pending
+Status: joint build/adapter verified in loader repo (`36cbbd3`); real MC runtime pending
 
 Capability: Framework under test
 
@@ -83,16 +83,17 @@ Components:
   lives in `io.weloader.integrate.weave` in the loader repo.
 
 Context: the principal's own mod loader (https://github.com/CrispyTank/we_loader), hand-written,
-surfaces WE-native, Fabric, NeoForge; legacy Forge out of scope. The loader repo's concrete SPI
+surfaces WE-native, Fabric, NeoForge; legacy Forge out of scope. Concrete SPI
 (`WeaveInjector`, `InjectorRegistry`, `InjectContext`, `ClassByteTransformer`) and
-`WeaveAdapter` are already wired. Joint `build.sh` compiles clean and `TestSuite` reports 103 CHECK
-OK: adapter mount, once-per-load transform, gate pass, callback observation, stage order, close
-release, injector isolation. Vendored weave main sources are identical to this tree. Mixins may
-conflict; the core is multithreaded and conflict-isolated; code stays readable and reviewable.
+`WeaveAdapter` are wired. Joint `build.sh` compiles clean; `TestSuite` reports 186 CHECK OK
+(adapter mount, once-per-load transform, gate pass, callback, stage order, close release, injector
+isolation, provenance probe, Mod Menu viewmodel probe). Vendor sources match this tree; license/
+contributor drift resolved. Loader-side JVM transformers and Mod Menu UI do not route through the
+weave pipeline. Mixins may conflict; the core is multithreaded and conflict-isolated; code stays
+readable and reviewable.
 
 Open: real Minecraft jar/mod target for runtime injection; cross-surface behavior-level mixin
-conflict check; loader vendor copy to be re-vendored after the next weave bundle (it predates the
-custom license and contributors file).
+conflict check; JVM transformers unverified against a real MC process.
 
 Acceptance Criteria:
 - Loader adapter binds the W-1.0 loader-agnostic seam to the delivered custom loader; a real mod
