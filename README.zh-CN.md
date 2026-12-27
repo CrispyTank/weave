@@ -22,6 +22,10 @@
 - **延后**：WRAP 钩子（契约保留、NOT EXECUTED，未打桩重定向）；真实 Minecraft /
   Fabric / NeoForge / Forge 运行时注入；重载重定义。本文档不宣称任何 Minecraft 或
   模组加载器兼容性。
+- **W-1.1 对接**：接缝已与自研加载器联合验证（仓库 `CrispyTank/we_loader`，加载器 2.0.0
+  `53ba8d9`）：离线联合构建编译干净，加载器内置套件对本树 vendored 核心报告 234 项检查
+  全部通过、0 失败。SPI 与适配器保持不变；经本管线对真实 MC 目标的注入仍未验证。详见
+  `docs/orchestration/W-1.1-LOADER-RECON.md`。
 - **评审**：W-001 冷评审 **ship**；W-002 冷复审 **ship**；W-003 冷评审 **ship**；
   W-1.0 冷评审 **PASS-WITH-MINORS**，次要问题已修复并复测通过。评审方为内部冷上下文子代理，只读不改码。
 

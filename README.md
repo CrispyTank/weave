@@ -27,6 +27,11 @@ ledger, and governance records.
 - **Deferred:** WRAP hook (contract retained, NOT EXECUTED, no redirect stub);
   real Minecraft / Fabric / NeoForge / Forge runtime injection; reload
   redefinition. No Minecraft or mod-loader compatibility is claimed.
+- **W-1.1 integration:** the adapter seam is jointly verified against the principal's custom
+  loader (repo `CrispyTank/we_loader`, loader 2.0.0 `53ba8d9`): offline joint build compiles clean
+  and the loader's built-in suite reports 234 CHECK OK / 0 fail against this tree's vendored core.
+  The SPI and adapter are unchanged; real MC-target injection through this pipeline is still
+  unverified. See `docs/orchestration/W-1.1-LOADER-RECON.md`.
 - **Review:** W-001 cold review **ship**; W-002 cold re-review **ship**; W-003
   cold review **ship**; W-1.0 cold review **PASS-WITH-MINORS**, minors fixed and
   retested green. Reviewer is an internal cold-context subagent, read-only.

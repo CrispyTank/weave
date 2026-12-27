@@ -74,7 +74,7 @@ Acceptance Criteria:
 
 ## W-1.1: Integrate Weave pipeline with the principal's custom cross-loader
 
-Status: joint build/adapter verified in loader repo (`36cbbd3`); real MC runtime pending
+Status: joint build/adapter verified in loader 2.0.0 (`53ba8d9`); real MC runtime pending
 
 Capability: Framework under test
 
@@ -85,15 +85,18 @@ Components:
 Context: the principal's own mod loader (https://github.com/CrispyTank/we_loader), hand-written,
 surfaces WE-native, Fabric, NeoForge; legacy Forge out of scope. Concrete SPI
 (`WeaveInjector`, `InjectorRegistry`, `InjectContext`, `ClassByteTransformer`) and
-`WeaveAdapter` are wired. Joint `build.sh` compiles clean; `TestSuite` reports 186 CHECK OK
-(adapter mount, once-per-load transform, gate pass, callback, stage order, close release, injector
-isolation, provenance probe, Mod Menu viewmodel probe). Vendor sources match this tree; license/
-contributor drift resolved. Loader-side JVM transformers and Mod Menu UI do not route through the
-weave pipeline. Mixins may conflict; the core is multithreaded and conflict-isolated; code stays
-readable and reviewable.
+`WeaveAdapter` are wired and unchanged in the 2.0.0 drop. Joint offline `build.sh` compiles clean;
+`TestSuite` reports 234 CHECK OK / 0 fail (adapter mount, once-per-load transform, gate pass,
+callback, stage order, close release, injector isolation, FLK entrypoint probe, version-profile
+probe, provenance and Mod Menu probes). Vendor sources match this tree at pinned `9fd209a`;
+license/contributor drift resolved. New loader-side layers (version profiles, cross-loader API
+shims, Kotlin entrypoint resolver, offline Kotlin vendor) do not call into the weave pipeline.
+Mixins may conflict; the core is multithreaded and conflict-isolated; code stays readable and
+reviewable.
 
-Open: real Minecraft jar/mod target for runtime injection; cross-surface behavior-level mixin
-conflict check; JVM transformers unverified against a real MC process.
+Open: real Minecraft jar/mod target for runtime injection through the weave pipeline; cross-surface
+behavior-level mixin conflict check; loader-side JVM transformers verified headless by the loader
+repo but not exercised against a real mod target through this framework.
 
 Acceptance Criteria:
 - Loader adapter binds the W-1.0 loader-agnostic seam to the delivered custom loader; a real mod

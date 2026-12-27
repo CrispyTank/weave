@@ -10,11 +10,12 @@ Last rewritten: 2026-12-27
 W-1.0 closed: reusable ASM-backed core pipeline verified on a synthetic MC-mod-like target in an
 isolated loader (ADR-0004); 27/27 runner observations, 8-thread concurrency probe, 18/18 POJO
 smoke; cold review PASS-WITH-MINORS, minors fixed and retested green. W-1.1 adapter integration is
-jointly verified against the loader repo (`github.com/CrispyTank/we_loader`, main `36cbbd3`):
-build.sh compiles WE + weave clean and `TestSuite` reports 186 CHECK OK (adapter mount, once-per-
-load transform, gate pass, callback observation, stage order, close release, injector isolation,
-provenance probe, Mod Menu viewmodel probe). Vendor sources match this tree; license/contributor
-drift resolved. Real Minecraft runtime injection remains unverified.
+jointly verified against the loader repo (`github.com/CrispyTank/we_loader`, loader 2.0.0 main
+`53ba8d9`): offline build.sh compiles WE + weave clean and `TestSuite` reports 234 CHECK OK / 0
+fail (adapter mount, once-per-load transform, gate pass, callback, stage order, close release,
+injector isolation, FLK entrypoint probe, version-profile probe, provenance and Mod Menu probes).
+SPI/adapter unchanged; vendor sources match this tree at pinned `9fd209a`; license/contributor
+drift resolved. Real Minecraft runtime injection through the weave pipeline remains unverified.
 
 ## Live / Waiting Workstreams
 
@@ -37,10 +38,11 @@ drift resolved. Real Minecraft runtime injection remains unverified.
 
 ## Recent Decisions
 
-- 2026-12-27 — W-1.1 recon refresh on loader `36cbbd3`: upstream-pinned build source
-  `9fd209a`, provenance group 15, Mod Menu UI group 16; loader-side JVM transformers (title
-  screen `euw`, overlay `eud`) do not route through the weave pipeline. License attribution
-  corrected to Weave Custom License; vendor LICENSE byte-identical to `LICENSES/` text.
+- 2026-12-27 — W-1.1 recon on loader 2.0.0 `53ba8d9`: upstream-pinned build source
+  `9fd209a`; new loader-side version profiles (semantic-key obf resolution by gameVersion),
+  Fabric/NeoForge self-written API shims, Kotlin entrypoint resolver, offline Kotlin vendor;
+  JVM transformers resolve names through the active profile and still do not route through the
+  weave pipeline. License attribution remains Weave Custom License; vendor LICENSE byte-identical.
 - 2026-12-24 — ADR-0004: 1.0 loader-agnostic core, ASM 9.7 vendored (`libs/`), synthetic-target
   acceptance; WRAP deferred; real mod-loader runtime in W-1.1.
 - 2026-12-24 — ADR-0002 from scratch; ADR-0003 JDK 17+ baseline; W-DEFER-001 closed.

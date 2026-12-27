@@ -55,11 +55,12 @@ partially reachable, not fully blocked.
   run on JDK 17 and newer. The off-PATH Temurin JDK 17.0.21.1 at
   `/home/user/jdk/jdk-17.0.21.1+2/` is the adopted baseline compiler for this sandbox; the
   PATH Java 11 JRE is not a supported runtime. W-DEFER-001 is closed.
-- 2026-12-27 — W-1.1 recon refresh on loader `36cbbd3`
-  (`docs/orchestration/W-1.1-LOADER-RECON.md`): joint `build.sh` compiles clean and `TestSuite`
-  reports 186 CHECK OK; upstream-pinned weave source `9fd209a`; vendor sources match this tree;
-  license attribution corrected to Weave Custom License. Real Minecraft/mod runtime injection
-  remains pending; legacy Forge out of scope.
+- 2026-12-27 — W-1.1 recon refresh on loader 2.0.0 `53ba8d9`
+  (`docs/orchestration/W-1.1-LOADER-RECON.md`): offline joint `build.sh` compiles clean and
+  `TestSuite` reports 234 CHECK OK / 0 fail; SPI and adapter unchanged; vendor sources match this
+  tree at pinned commit `9fd209a`; new loader-side layers are version profiles, cross-loader API
+  shims, Kotlin entrypoint resolver and offline Kotlin vendor. Real weave-pipeline injection against
+  a real MC target remains pending; legacy Forge out of scope.
 - 2026-12-24 — 1.0 scope (ADR-0004): loader-agnostic core; ASM 9.7 vendored at
   `libs/asm-9.7.jar` (BSD-3-Clause, sha1 `073d7b3086e14beb604ced229c302feff6449723`);
   1.0 verified against a synthetic MC-mod-like target. Real mod-loader runtime injection is
