@@ -182,4 +182,54 @@ final class BytecodeSupport {
         };
         mv.visitVarInsn(opcode, slot);
     }
+
+    /**
+     * Builds an {@code Object[]} whose element 0 is the target instance receiver
+     * (null for a static method or an uninitialized constructor) and elements
+     * 1..n are the boxed formal arguments in declaration order; leaves the array
+     * reference on the stack.
+     *
+     * <p>A constructor receiver cannot be captured at the entry hook: the JVM
+     * verifier treats {@code this} as uninitialized there, so it may not be boxed
+     * into an array; the receiver slot is left null for {@code <init>}.</p>
+     *
+     * @param mv             method visitor
+     * @param targetIsStatic whether the target method is static
+     * @param isConstructor  whether the target method is {@code <init>}
+     * @param argTypes       formal argument descriptors
+     */
+    static void pushReceiverArgsArray(MethodVisitor mv, boolean targetIsStatic,
+                                      boolean isConstructor, Type[] argTypes) {
+        int len = 1 + argTypes.length;
+        pushInt(mv, len);
+        mv.visitTypeInsn(org.objectweb.asm.Opcodes.ANEWARRAY, "java/lang/Object");
+        // element 0: receiver (this for instance, null for static / constructor)
+        mv.visitInsn(org.objectweb.asm.Opcodes.DUP);
+        pushInt(mv, 0);
+        if (targetIsStatic || isConstructor) {
+            mv.visitInsn(org.objectweb.asm.Opcodes.ACONST_NULL);
+        } else {
+            mv.visitVarInsn(org.objectweb.asm.Opcodes.ALOAD, 0);
+        }
+        mv.visitInsn(org.objectweb.asm.Opcodes.AASTORE);
+        int slot = targetIsStatic ? 0 : 1;
+        for (int i = 0; i < argTypes.length; i++) {
+            mv.visitInsn(org.objectweb.asm.Opcodes.DUP);
+            pushInt(mv, i + 1);
+            loadArgument(mv, slot, argTypes[i]);
+            box(mv, argTypes[i]);
+            mv.visitInsn(org.objectweb.asm.Opcodes.AASTORE);
+            slot += argTypes[i].getSize();
+        }
+    }
+
+    private static void pushInt(MethodVisitor mv, int value) {
+        if (value >= -1 && value <= 5) {
+            mv.visitInsn(org.objectweb.asm.Opcodes.ICONST_0 + value);
+        } else if (value >= Byte.MIN_VALUE && value <= Byte.MAX_VALUE) {
+            mv.visitIntInsn(org.objectweb.asm.Opcodes.BIPUSH, value);
+        } else {
+            mv.visitIntInsn(org.objectweb.asm.Opcodes.SIPUSH, value);
+        }
+    }
 }

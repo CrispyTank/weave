@@ -3,10 +3,11 @@ package weave.intercept;
 /**
  * Callback shape a supplied interception handler implements.
  *
- * <p>Model/contract functional interface only. A working implementation in
- * W-004 observes the {@link InterceptionContext} and returns an
- * {@link InterceptionOutcome}; this interface has no executed implementation
- * in the current tree and does not run against a real target call.</p>
+ * <p>The handler receives an {@link InterceptionInvocation} carrying the static
+ * {@link InterceptionContext} plus the runtime receiver and boxed arguments
+ * available at the hook point, and returns an {@link InterceptionOutcome}.
+ * It does not run against a real Minecraft target in this tree; the sandbox
+ * synthetic target exercises the seam in the demo runner.</p>
  *
  * @since 17
  */
@@ -14,10 +15,10 @@ package weave.intercept;
 public interface InterceptorCallback {
 
     /**
-     * Handles the intercepted call described by the context.
+     * Handles the intercepted call.
      *
-     * @param context static description of the intercepted call
+     * @param invocation static description plus receiver and argument values
      * @return the handler outcome; never {@code null}
      */
-    InterceptionOutcome handle(InterceptionContext context);
+    InterceptionOutcome handle(InterceptionInvocation invocation);
 }

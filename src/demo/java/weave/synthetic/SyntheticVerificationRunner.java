@@ -7,6 +7,7 @@ import weave.core.TransformPipeline;
 import weave.core.WeaveFramework;
 import weave.descriptor.MemberLocation;
 import weave.intercept.HookKind;
+import weave.intercept.InterceptionInvocation;
 import weave.intercept.InterceptionObservation;
 import weave.intercept.InterceptionOutcome;
 import weave.intercept.InterceptorDispatcher;
@@ -77,8 +78,13 @@ public final class SyntheticVerificationRunner {
         WeaveFramework framework = new WeaveFramework();
         AtomicBoolean cancelNext = new AtomicBoolean(false);
         AtomicReference<String> headTarget = new AtomicReference<>();
+        AtomicReference<Object> headReceiver = new AtomicReference<>();
+        AtomicReference<Object[]> headArgs = new AtomicReference<>();
+        AtomicReference<Object> retReceiver = new AtomicReference<>();
+        AtomicReference<Object[]> retArgs = new AtomicReference<>();
         TargetMatcher matcher = type -> TARGET_INTERNAL.equals(type.internalName());
-        registerStandardBindings(framework, matcher, cancelNext, headTarget);
+        registerStandardBindings(framework, matcher, cancelNext, headTarget,
+                headReceiver, headArgs, retReceiver, retArgs);
 
         byte[] original = readOriginal();
         TransformPipeline pipeline = framework.pipeline();
@@ -89,7 +95,8 @@ public final class SyntheticVerificationRunner {
         check("validity gate passes before behavior", Boolean.TRUE, gateResult.passed());
 
         if (gateResult.passed()) {
-            runSingleThreadObservations(framework, cancelNext, headTarget);
+            runSingleThreadObservations(framework, cancelNext, headTarget,
+                    headReceiver, headArgs, retReceiver, retArgs);
         }
 
         try {
@@ -114,7 +121,11 @@ public final class SyntheticVerificationRunner {
      */
     private static void registerStandardBindings(WeaveFramework framework, TargetMatcher matcher,
                                                  AtomicBoolean cancelNext,
-                                                 AtomicReference<String> headTarget) {
+                                                 AtomicReference<String> headTarget,
+                                                 AtomicReference<Object> headReceiver,
+                                                 AtomicReference<Object[]> headArgs,
+                                                 AtomicReference<Object> retReceiver,
+                                                 AtomicReference<Object[]> retArgs) {
         framework.registerAccessor("acc-instance-get", matcher, MixinPhase.BEFORE_TARGET, 0,
                 new AccessorDescriptor("instanceDurability", MemberLocation.INSTANCE,
                         AccessorRole.GETTER),
@@ -142,69 +153,79 @@ public final class SyntheticVerificationRunner {
 
         framework.registerInterceptor("head-useOn", matcher, MixinPhase.BEFORE_TARGET, 6,
                 "useOn", "(I)I", HookKind.HEAD,
-                context -> {
-                    headTarget.set(context.targetInternalName());
+                invocation -> {
+                    headTarget.set(invocation.context().targetInternalName());
+                    headReceiver.set(invocation.receiver());
+                    headArgs.set(invocation.arguments());
                     return InterceptionOutcome.passThrough();
                 });
         framework.registerInterceptor("retmod-describe", matcher, MixinPhase.BEFORE_TARGET, 7,
                 "describe", "()Ljava/lang/String;", HookKind.RETURN_MODIFY,
-                context -> InterceptionOutcome.modifyReturn("modified-by-hook"));
+                invocation -> {
+                    retReceiver.set(invocation.receiver());
+                    retArgs.set(invocation.arguments());
+                    return InterceptionOutcome.modifyReturn("modified-by-hook");
+                });
         framework.registerInterceptor("cancel-useOn", matcher, MixinPhase.BEFORE_TARGET, 8,
                 "useOn", "(I)I", HookKind.CANCEL,
-                context -> cancelNext.get() ? InterceptionOutcome.cancel()
+                invocation -> cancelNext.get() ? InterceptionOutcome.cancel()
                         : InterceptionOutcome.passThrough());
         framework.registerInterceptor("throw-observe", matcher, MixinPhase.BEFORE_TARGET, 9,
                 "riskyDivide", "(I)I", HookKind.THROW,
-                context -> InterceptionOutcome.passThrough());
+                invocation -> InterceptionOutcome.passThrough());
         framework.registerInterceptor("throw-swallow", matcher, MixinPhase.BEFORE_TARGET, 10,
                 "riskyText", "()Ljava/lang/String;", HookKind.THROW,
-                context -> InterceptionOutcome.modifyReturn("recovered"));
+                invocation -> InterceptionOutcome.modifyReturn("recovered"));
 
         String self = TARGET_INTERNAL;
         framework.registerCallInterceptor("redirect-multiply", matcher, MixinPhase.BEFORE_TARGET,
                 11, "scaled", "(I)I", HookKind.REDIRECT, self, "multiplyBy", "(I)I", -1,
-                context -> InterceptionOutcome.modifyReturn(42));
+                invocation -> InterceptionOutcome.modifyReturn(42));
         framework.registerCallInterceptor("modify-prefix", matcher, MixinPhase.BEFORE_TARGET, 12,
                 "composed", "(Ljava/lang/String;)Ljava/lang/String;", HookKind.MODIFY_ARG,
                 self, "staticPrefix", "(Ljava/lang/String;)Ljava/lang/String;", 0,
-                context -> InterceptionOutcome.modifyReturn("ADJ"));
+                invocation -> InterceptionOutcome.modifyReturn("ADJ"));
 
         framework.registerInterceptor("head-constructor", matcher, MixinPhase.BEFORE_TARGET, 13,
                 "<init>", "()V", HookKind.HEAD,
-                context -> InterceptionOutcome.passThrough());
+                invocation -> InterceptionOutcome.passThrough());
 
         String helper = "weave/synthetic/ExternalHelper";
         framework.registerCallInterceptor("redirect-external", matcher, MixinPhase.BEFORE_TARGET,
                 14, "callExternalScale", "(I)I", HookKind.REDIRECT, helper, "scale", "(I)I", -1,
-                context -> InterceptionOutcome.modifyReturn(42));
+                invocation -> InterceptionOutcome.modifyReturn(42));
         framework.registerCallInterceptor("modify-external-prefix", matcher, MixinPhase.BEFORE_TARGET,
                 15, "callExternalPrefix", "(Ljava/lang/String;)Ljava/lang/String;",
                 HookKind.MODIFY_ARG, helper, "prefix", "(Ljava/lang/String;)Ljava/lang/String;", 0,
-                context -> InterceptionOutcome.modifyReturn("ADJ"));
+                invocation -> InterceptionOutcome.modifyReturn("ADJ"));
         framework.registerCallInterceptor("interface-decline", matcher, MixinPhase.BEFORE_TARGET,
                 16, "callExtender", "(Ljava/lang/String;)Ljava/lang/String;",
                 HookKind.MODIFY_ARG, "weave/synthetic/Extender", "transform",
                 "(Ljava/lang/String;)Ljava/lang/String;", 0,
-                context -> InterceptionOutcome.modifyReturn("WON'T APPLY"));
+                invocation -> InterceptionOutcome.modifyReturn("WON'T APPLY"));
 
         framework.registerInterceptor("head-order-A", matcher, MixinPhase.BEFORE_TARGET, 20,
                 "twoHeads", "()Ljava/lang/String;", HookKind.HEAD,
-                context -> InterceptionOutcome.passThrough());
+                invocation -> InterceptionOutcome.passThrough());
         framework.registerInterceptor("head-order-B", matcher, MixinPhase.BEFORE_TARGET, 21,
                 "twoHeads", "()Ljava/lang/String;", HookKind.HEAD,
-                context -> InterceptionOutcome.passThrough());
+                invocation -> InterceptionOutcome.passThrough());
         // Same phase and order: registration order is reversed, the id tie-break
         // must still resolve to a deterministic a-tie before b-tie order.
         framework.registerInterceptor("b-tie", matcher, MixinPhase.BEFORE_TARGET, 22,
                 "twoHeads", "()Ljava/lang/String;", HookKind.HEAD,
-                context -> InterceptionOutcome.passThrough());
+                invocation -> InterceptionOutcome.passThrough());
         framework.registerInterceptor("a-tie", matcher, MixinPhase.BEFORE_TARGET, 22,
                 "twoHeads", "()Ljava/lang/String;", HookKind.HEAD,
-                context -> InterceptionOutcome.passThrough());
+                invocation -> InterceptionOutcome.passThrough());
     }
 
     private void runSingleThreadObservations(WeaveFramework framework, AtomicBoolean cancelNext,
-                                             AtomicReference<String> headTarget) {
+                                             AtomicReference<String> headTarget,
+                                             AtomicReference<Object> headReceiver,
+                                             AtomicReference<Object[]> headArgs,
+                                             AtomicReference<Object> retReceiver,
+                                             AtomicReference<Object[]> retArgs) {
         ClassBytesSource source = internalName -> readOriginal();
         TransformingClassLoader loader = framework.createLoader(
                 SyntheticVerificationRunner.class.getClassLoader(), source, TARGET_BINARY);
@@ -258,13 +279,19 @@ public final class SyntheticVerificationRunner {
         int useResult = (int) invoke(target, instance, "useOn", 10);
         check("useOn(10) body return", 67, useResult);
         InterceptionObservation head = InterceptorDispatcher.last("head-useOn");
-        Object headArg = head == null ? "<no observation>" : head.arguments().get(0);
+        Object headArg = head == null ? "<no observation>" : head.arguments().get(1);
         check("HEAD captured entry argument", 10, headArg);
         check("HEAD context attached matched target name", TARGET_INTERNAL, headTarget.get());
+        check("HEAD captured target instance this", instance, headReceiver.get());
+        check("HEAD captured formal argument array", 10,
+                headArgs.get() == null ? null : headArgs.get()[0]);
 
         // RETURN_MODIFY replaces the returned value.
         String described = (String) invoke(target, instance, "describe");
         check("RETURN_MODIFY describe()", "modified-by-hook", described);
+        check("RETURN captured target instance this", instance, retReceiver.get());
+        check("RETURN captured empty formal argument array", 0,
+                retArgs.get() == null ? -1 : retArgs.get().length);
 
         // CANCEL suppresses the body side effect and returns the default value.
         String historyBefore = (String) invoke(target, instance, "history");
@@ -406,7 +433,8 @@ public final class SyntheticVerificationRunner {
         // Phase B: concurrent load + use on a fresh isolated loader.
         WeaveFramework useFramework = new WeaveFramework();
         registerStandardBindings(useFramework, regMatcher, new AtomicBoolean(false),
-                new AtomicReference<>());
+                new AtomicReference<>(), new AtomicReference<>(), new AtomicReference<>(),
+                new AtomicReference<>(), new AtomicReference<>());
         ClassBytesSource source = internalName -> readOriginal();
         TransformingClassLoader loader = useFramework.createLoader(
                 SyntheticVerificationRunner.class.getClassLoader(), source, TARGET_BINARY);

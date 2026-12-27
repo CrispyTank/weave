@@ -125,31 +125,11 @@ public final class CombinedHeadTransformer implements Transformer {
         }
 
         private void emitHead(InterceptorBinding binding) {
-            int argSlot = targetIsStatic ? 0 : 1;
+            boolean isConstructor = "<init>".equals(binding.methodName());
             mv.visitLdcInsn(binding.id());
-            pushInt(mv, argTypes.length);
-            mv.visitTypeInsn(Opcodes.ANEWARRAY, "java/lang/Object");
-            int slot = argSlot;
-            for (int i = 0; i < argTypes.length; i++) {
-                mv.visitInsn(Opcodes.DUP);
-                pushInt(mv, i);
-                BytecodeSupport.loadArgument(mv, slot, argTypes[i]);
-                BytecodeSupport.box(mv, argTypes[i]);
-                mv.visitInsn(Opcodes.AASTORE);
-                slot += argTypes[i].getSize();
-            }
+            BytecodeSupport.pushReceiverArgsArray(mv, targetIsStatic, isConstructor, argTypes);
             mv.visitMethodInsn(Opcodes.INVOKESTATIC, DISPATCHER, "onHead",
                     "(Ljava/lang/String;[Ljava/lang/Object;)V", false);
-        }
-    }
-
-    private static void pushInt(MethodVisitor mv, int value) {
-        if (value >= -1 && value <= 5) {
-            mv.visitInsn(Opcodes.ICONST_0 + value);
-        } else if (value >= Byte.MIN_VALUE && value <= Byte.MAX_VALUE) {
-            mv.visitIntInsn(Opcodes.BIPUSH, value);
-        } else {
-            mv.visitIntInsn(Opcodes.SIPUSH, value);
         }
     }
 }

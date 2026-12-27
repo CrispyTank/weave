@@ -1,5 +1,7 @@
 package weave.intercept;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -34,6 +36,8 @@ public record InterceptionObservation(long seq,
      * @param capturedReturn  captured return value
      */
     public InterceptionObservation {
-        arguments = List.copyOf(arguments);
+        // Unmodifiable wrapper around an ArrayList copy: unlike List.copyOf it
+        // tolerates a null receiver element (static / constructor bindings).
+        arguments = Collections.unmodifiableList(new ArrayList<>(arguments));
     }
 }

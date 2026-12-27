@@ -106,6 +106,7 @@ public final class InterceptorTransformer implements Transformer {
         private final Type[] argTypes;
         private final Type returnType;
         private final boolean targetIsStatic;
+        private final boolean isConstructor;
         private final int outcomeSlot;
         private final int valueSlot;
 
@@ -116,6 +117,7 @@ public final class InterceptorTransformer implements Transformer {
             this.argTypes = Type.getArgumentTypes(methodDescriptor);
             this.returnType = Type.getReturnType(methodDescriptor);
             this.targetIsStatic = targetIsStatic;
+            this.isConstructor = "<init>".equals(binding.methodName());
             int argSlotStart = targetIsStatic ? 0 : 1;
             int argSize = 0;
             for (Type arg : argTypes) {
@@ -145,19 +147,8 @@ public final class InterceptorTransformer implements Transformer {
         }
 
         private void emitHead() {
-            int argSlot = targetIsStatic ? 0 : 1;
             mv.visitLdcInsn(binding.id());
-            pushInt(mv, argTypes.length);
-            mv.visitTypeInsn(Opcodes.ANEWARRAY, "java/lang/Object");
-            int slot = argSlot;
-            for (int i = 0; i < argTypes.length; i++) {
-                mv.visitInsn(Opcodes.DUP);
-                pushInt(mv, i);
-                BytecodeSupport.loadArgument(mv, slot, argTypes[i]);
-                BytecodeSupport.box(mv, argTypes[i]);
-                mv.visitInsn(Opcodes.AASTORE);
-                slot += argTypes[i].getSize();
-            }
+            BytecodeSupport.pushReceiverArgsArray(mv, targetIsStatic, isConstructor, argTypes);
             mv.visitMethodInsn(Opcodes.INVOKESTATIC, DISPATCHER, "onHead",
                     "(Ljava/lang/String;[Ljava/lang/Object;)V", false);
         }
@@ -196,12 +187,14 @@ public final class InterceptorTransformer implements Transformer {
             int storeOp = storeOpcode(returnType);
             mv.visitVarInsn(storeOp, valueSlot);
             mv.visitLdcInsn(binding.id());
+            BytecodeSupport.pushReceiverArgsArray(mv, targetIsStatic, isConstructor, argTypes);
             mv.visitVarInsn(loadOpcode(returnType), valueSlot);
             if (!isReference(returnType)) {
                 BytecodeSupport.box(mv, returnType);
             }
             mv.visitMethodInsn(Opcodes.INVOKESTATIC, DISPATCHER, "onReturn",
-                    "(Ljava/lang/String;Ljava/lang/Object;)Ljava/lang/Object;", false);
+                    "(Ljava/lang/String;[Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+                    false);
             BytecodeSupport.unbox(mv, returnType);
             BytecodeSupport.emitReturn(mv, returnType);
         }
@@ -235,16 +228,6 @@ public final class InterceptorTransformer implements Transformer {
                 default -> Opcodes.ILOAD;
             };
         }
-
-        private static void pushInt(MethodVisitor mv, int value) {
-            if (value >= -1 && value <= 5) {
-                mv.visitInsn(Opcodes.ICONST_0 + value);
-            } else if (value >= Byte.MIN_VALUE && value <= Byte.MAX_VALUE) {
-                mv.visitIntInsn(Opcodes.BIPUSH, value);
-            } else {
-                mv.visitIntInsn(Opcodes.SIPUSH, value);
-            }
-        }
     }
 
     /**
@@ -257,6 +240,9 @@ public final class InterceptorTransformer implements Transformer {
 
         private final String bindingId;
         private final Type returnType;
+        private final Type[] argTypes;
+        private final boolean targetIsStatic;
+        private final boolean isConstructor;
         private final int outcomeSlot;
         private final int throwableSlot;
         private final Label tryStart = new Label();
@@ -268,7 +254,9 @@ public final class InterceptorTransformer implements Transformer {
             super(Opcodes.ASM9, delegate);
             this.bindingId = binding.id();
             this.returnType = Type.getReturnType(methodDescriptor);
-            Type[] argTypes = Type.getArgumentTypes(methodDescriptor);
+            this.argTypes = Type.getArgumentTypes(methodDescriptor);
+            this.targetIsStatic = targetIsStatic;
+            this.isConstructor = "<init>".equals(binding.methodName());
             int argSlotStart = targetIsStatic ? 0 : 1;
             int argSize = 0;
             for (Type arg : argTypes) {
@@ -292,9 +280,11 @@ public final class InterceptorTransformer implements Transformer {
 
             mv.visitVarInsn(Opcodes.ASTORE, throwableSlot);
             mv.visitLdcInsn(bindingId);
+            BytecodeSupport.pushReceiverArgsArray(mv, targetIsStatic, isConstructor, argTypes);
             mv.visitVarInsn(Opcodes.ALOAD, throwableSlot);
             mv.visitMethodInsn(Opcodes.INVOKESTATIC, DISPATCHER, "onThrow",
-                    "(Ljava/lang/String;Ljava/lang/Throwable;)L" + OUTCOME + ";", false);
+                    "(Ljava/lang/String;[Ljava/lang/Object;Ljava/lang/Throwable;)L"
+                            + OUTCOME + ";", false);
             mv.visitVarInsn(Opcodes.ASTORE, outcomeSlot);
 
             Label rethrow = new Label();

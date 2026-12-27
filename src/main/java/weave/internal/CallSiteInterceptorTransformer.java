@@ -304,10 +304,11 @@ public final class CallSiteInterceptorTransformer implements Transformer {
             Type arg = callArgs[i];
             if (i == binding.callArgIndex()) {
                 mv.visitLdcInsn(binding.id());
+                BytecodeSupport.pushReceiverArgsArray(mv, !instanceCall, false, callArgs);
                 BytecodeSupport.loadArgument(mv, slot, arg);
                 BytecodeSupport.box(mv, arg);
                 mv.visitMethodInsn(Opcodes.INVOKESTATIC, DISPATCHER, "onModifyArg",
-                        "(Ljava/lang/String;Ljava/lang/Object;)Ljava/lang/Object;", false);
+                        "(Ljava/lang/String;[Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;", false);
                 BytecodeSupport.unbox(mv, arg);
             } else {
                 BytecodeSupport.loadArgument(mv, slot, arg);
