@@ -6,7 +6,7 @@
 仓库包含可复用的核心管线、合成验证目标与 runner、测试脚手架、特征测试计划、
 评审台账与治理记录。
 
-## 当前状态（W-1.0）
+## 当前状态（W-2.0）
 
 - **核心**：`src/main/java/weave/` 下为可复用、由描述符驱动的 ASM 管线：公共门面/注册表、
   有序转换管线、访问器/调用器/HEAD/RETURN_MODIFY/CANCEL/THROW/REDIRECT/MODIFY_ARG 转换器、

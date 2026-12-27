@@ -6,7 +6,7 @@ holds the reusable core pipeline, the synthetic verification target and
 runner, the test harness scaffold, characterization-test plans, review
 ledger, and governance records.
 
-## Current status (W-1.0)
+## Current status (W-2.0)
 
 - **Core:** a reusable, descriptor-driven ASM pipeline under `src/main/java/weave/`:
   public facade/registry, ordered transform pipeline, accessor / invoker /
