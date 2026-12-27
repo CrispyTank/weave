@@ -9,20 +9,23 @@
 ## 当前状态（W-1.0）
 
 - **核心**：`src/main/java/weave/` 下为可复用、由描述符驱动的 ASM 管线：公共门面/注册表、
-  有序转换管线、访问器/调用器/HEAD/RETURN_MODIFY/CANCEL/THROW 转换器、有效性门禁与加载器钩子。
+  有序转换管线、访问器/调用器/HEAD/RETURN_MODIFY/CANCEL/THROW/REDIRECT/MODIFY_ARG 转换器、
+  有效性门禁与加载器钩子；HEAD 钩子也可作用于构造器（`<init>`）。
   绑定按匹配器 + 描述符注册；新增目标无需改动转换器内部。
 - **已验证**：管线在隔离加载器内对合成目标 `weave.synthetic.SyntheticModItem` 端到端跑通。
-  独立 runner 报告 32/32 观测（单线程访问器/调用器/拦截 + 8 线程并发注册/加载/使用探针；
+  独立 runner 报告 37/37 观测（单线程访问器/调用器/拦截 + 8 线程并发注册/加载/使用探针；
   已确认每个加载身份只转换一次）。观测日志有界（超容量淘汰最旧条目，容量可配置）；
   THROW 钩子捕获逃逸异常，回调可原样重抛，也可吞掉异常并返回替换值。
+  REDIRECT 跳过匹配到的内部调用并返回回调替换值；MODIFY_ARG 以回调调整后的参数继续原调用。
 - **工具链**：按 ADR-0003 采用 JDK 17 基线（`/home/user/jdk/jdk-17.0.21.1+2/`，
   `--release 17`）；PATH 上的 Java 11 JRE 不是受支持的运行时。唯一第三方依赖是内置的
   ASM 9.7 jar（BSD-3-Clause）。
 - **脚手架**：7 个特征测试占位骨架 + 4 个纯 POJO 演示目标。演示 POJO 仍保持 18/18 冒烟；
   计划中的 harness 断言**尚未执行**（占位类可编译，但没有任何 JUnit 断言被加载或运行）。
-- **延后**：WRAP 钩子（契约保留、NOT EXECUTED，未打桩重定向）；真实 Minecraft /
-  Fabric / NeoForge / Forge 运行时注入；重载重定义。本文档不宣称任何 Minecraft 或
-  模组加载器兼容性。
+- **延后**：WRAP 嵌套调用包裹；`@ModifyVariable` 局部变量钩子；字段访问重定向；
+  shadow 绑定；`@WrapOperation`；SafeClassWriter 公共父类解析（当前回落 `Object`）；
+  真实 Minecraft / Fabric / NeoForge / Forge 运行时注入；重载重定义。本文档不宣称
+  任何 Minecraft 或模组加载器兼容性。
 - **W-1.1 对接**：接缝已与自研加载器联合验证（仓库 `CrispyTank/we_loader`，加载器 2.0.0
   `53ba8d9`）：离线联合构建编译干净，加载器内置套件对本树 vendored 核心报告 234 项检查
   全部通过、0 失败。SPI 与适配器保持不变；经本管线对真实 MC 目标的注入仍未验证。详见

@@ -12,8 +12,9 @@ import java.util.concurrent.atomic.AtomicLong;
  * {@link InterceptorCallback} handlers.
  *
  * <p>Generated methods call the static {@link #enter(String)},
- * {@link #onHead(String, Object[])}, {@link #onReturn(String, Object)} and
- * {@link #onThrow(String, Throwable)} entry points; the dispatcher looks up the
+ * {@link #onHead(String, Object[])}, {@link #onReturn(String, Object)},
+ * {@link #onThrow(String, Throwable)}, {@link #onRedirect(String, Object[])} and
+ * {@link #onModifyArg(String, Object)} entry points; the dispatcher looks up the
  * callback registered under the binding id, invokes it through the existing
  * {@link InterceptorCallback} contract, and records an
  * {@link InterceptionObservation} for the runner to inspect. The target class
@@ -136,6 +137,46 @@ public final class InterceptorDispatcher {
         record(bindingId, "THROW", List.of(), thrown);
         InterceptionOutcome outcome = callback.handle(CONTEXTS.get(bindingId));
         return outcome == null ? InterceptionOutcome.passThrough() : outcome;
+    }
+
+    /**
+     * Redirect dispatch: records the receiver and boxed arguments of the matched
+     * internal call and returns the replacement the callback supplies. The
+     * generated stub skips the original call and returns this replacement.
+     *
+     * @param bindingId       registration identity of the redirect binding
+     * @param receiverAndArgs receiver (virtual calls) followed by boxed arguments
+     * @return the replacement return value, or {@code null} when the callback
+     *         leaves the call value untouched
+     */
+    public static Object onRedirect(String bindingId, Object[] receiverAndArgs) {
+        InterceptorCallback callback = require(bindingId);
+        record(bindingId, "REDIRECT", receiverAndArgs == null ? List.of() : List.of(receiverAndArgs),
+                null);
+        InterceptionOutcome outcome = callback.handle(CONTEXTS.get(bindingId));
+        if (outcome != null && outcome.returnModified()) {
+            return outcome.modifiedReturn();
+        }
+        return null;
+    }
+
+    /**
+     * Modify-argument dispatch: records the original matched argument and
+     * returns the adjusted value the callback supplies; a pass-through outcome
+     * leaves the original argument in place.
+     *
+     * @param bindingId   registration identity of the modify-arg binding
+     * @param originalArg original argument value, boxed
+     * @return the adjusted argument, or the original when untouched
+     */
+    public static Object onModifyArg(String bindingId, Object originalArg) {
+        InterceptorCallback callback = require(bindingId);
+        record(bindingId, "MODIFY_ARG", List.of(), originalArg);
+        InterceptionOutcome outcome = callback.handle(CONTEXTS.get(bindingId));
+        if (outcome != null && outcome.returnModified()) {
+            return outcome.modifiedReturn();
+        }
+        return originalArg;
     }
 
     /**

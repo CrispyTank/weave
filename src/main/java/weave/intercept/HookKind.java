@@ -25,5 +25,20 @@ public enum HookKind {
      * Observes an exception escaping the target body; the callback may swallow it
      * and supply a replacement return, or leave it to be rethrown unchanged.
      */
-    THROW
+    THROW,
+
+    /**
+     * Redirects an internal method call inside the target body: the matched
+     * call is replaced by a generated stub that dispatches to the callback;
+     * the callback supplies the replacement return value and the original call
+     * is skipped.
+     */
+    REDIRECT,
+
+    /**
+     * Adjusts one argument of an internal method call inside the target body:
+     * a generated stub dispatches the matched argument to the callback, then
+     * the original call proceeds with the adjusted argument.
+     */
+    MODIFY_ARG
 }

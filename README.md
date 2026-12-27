@@ -10,16 +10,19 @@ ledger, and governance records.
 
 - **Core:** a reusable, descriptor-driven ASM pipeline under `src/main/java/weave/`:
   public facade/registry, ordered transform pipeline, accessor / invoker /
-  HEAD / RETURN_MODIFY / CANCEL / THROW transformers, validity gate, and loader hook.
+  HEAD / RETURN_MODIFY / CANCEL / THROW / REDIRECT / MODIFY_ARG transformers,
+  validity gate, and loader hook. HEAD hooks also apply to constructors (`<init>`).
   Bindings are registered by matcher + descriptor; adding a new target does
   not require editing transformer internals.
 - **Verified:** the pipeline runs end-to-end against the synthetic target
   `weave.synthetic.SyntheticModItem` in an isolated loader. The standalone
-  runner reports 32/32 observations (single-thread accessor/invoker/interception
+  runner reports 37/37 observations (single-thread accessor/invoker/interception
   + an 8-thread concurrent registration/load/use probe; once-per-load confirmed).
   The observation log is bounded (oldest evicted past capacity, configurable);
   THROW hooks catch an escaping exception and the callback may rethrow it
   unchanged or swallow it with a replacement return.
+  REDIRECT skips a matched internal call and returns the callback's replacement;
+  MODIFY_ARG proceeds with the callback-adjusted argument to the original call.
 - **Toolchain:** JDK 17 baseline per ADR-0003 (`/home/user/jdk/jdk-17.0.21.1+2/`,
   `--release 17`); the PATH Java 11 JRE is not a supported runtime. The only
   third-party dependency is the vendored ASM 9.7 jar (BSD-3-Clause).
@@ -27,9 +30,11 @@ ledger, and governance records.
   demo targets. The demo POJOs still smoke 18/18; the planned harness assertions
   remain NOT EXECUTED (placeholder classes compile, but no JUnit assertion has
   been loaded or run).
-- **Deferred:** WRAP hook (contract retained, NOT EXECUTED, no redirect stub);
-  real Minecraft / Fabric / NeoForge / Forge runtime injection; reload
-  redefinition. No Minecraft or mod-loader compatibility is claimed.
+- **Deferred:** WRAP nested-call wrap; `@ModifyVariable` local-variable hook;
+  field-access redirect; shadow bindings; `@WrapOperation`; SafeClassWriter
+  common-superclass resolution from a byte source (currently falls back to
+  `Object`); real Minecraft / Fabric / NeoForge / Forge runtime injection;
+  reload redefinition. No Minecraft or mod-loader compatibility is claimed.
 - **W-1.1 integration:** the adapter seam is jointly verified against the principal's custom
   loader (repo `CrispyTank/we_loader`, loader 2.0.0 `53ba8d9`): offline joint build compiles clean
   and the loader's built-in suite reports 234 CHECK OK / 0 fail against this tree's vendored core.

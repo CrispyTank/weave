@@ -74,7 +74,7 @@ Acceptance Criteria:
 
 ## W-1.2: Bounded observation log + THROW exception hook
 
-Status: implemented, gate clean / runner 32/32
+Status: implemented, closed, gate clean / runner green
 
 Capability: Framework under test · Test harness
 
@@ -93,6 +93,35 @@ Acceptance Criteria:
 
 Open: N5 SafeClassWriter common-superclass resolution from a `ClassBytesSource`-backed superclass
 map without forcing host class loading; SafeClassWriter currently falls back to `Object`.
+
+## W-2.0: Call-site interceptors + constructor HEAD
+
+Status: implemented, gate clean / runner 37/37
+
+Capability: Framework under test · Test harness
+
+Components:
+- `src/main/java/weave/internal/CallSiteInterceptorTransformer.java` (REDIRECT / MODIFY_ARG stubs)
+- `src/main/java/weave/intercept/` (dispatcher `onRedirect` / `onModifyArg`, `REDIRECT`, `MODIFY_ARG`)
+- `src/main/java/weave/core/WeaveFramework.java` (call-interceptor registration)
+- synthetic target + runner under `src/demo/`
+
+Acceptance Criteria:
+- REDIRECT matches an internal invoke by owner/name/descriptor; a generated stub carries the call
+  descriptor, the matched invoke is rewritten to the stub, and the stub returns the callback's
+  replacement while the original call is skipped.
+- MODIFY_ARG matches the same way; the stub dispatches one matched argument to the callback, then
+  calls the original target with the adjusted argument.
+- HEAD hooks apply to constructors (`<init>`); the constructor entry hook fires during
+  instantiation.
+- Verified end-to-end on the synthetic target in an isolated loader; concurrency probe stays green.
+
+Open / deferred:
+- N5 SafeClassWriter common-superclass resolution from a `ClassBytesSource`-backed superclass map;
+  writer currently falls back to `Object`.
+- `@ModifyVariable` local-variable hook, field-access redirect, shadow bindings, `@WrapOperation`;
+  interface-call redirect; a formal MixinConfig batch-registration model (phase + order already
+  provide ordering).
 
 ## W-1.1: Integrate Weave pipeline with the principal's custom cross-loader
 

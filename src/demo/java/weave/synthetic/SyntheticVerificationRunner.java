@@ -159,6 +159,19 @@ public final class SyntheticVerificationRunner {
         framework.registerInterceptor("throw-swallow", matcher, MixinPhase.BEFORE_TARGET, 10,
                 "riskyText", "()Ljava/lang/String;", HookKind.THROW,
                 context -> InterceptionOutcome.modifyReturn("recovered"));
+
+        String self = TARGET_INTERNAL;
+        framework.registerCallInterceptor("redirect-multiply", matcher, MixinPhase.BEFORE_TARGET,
+                11, "scaled", "(I)I", HookKind.REDIRECT, self, "multiplyBy", "(I)I", -1,
+                context -> InterceptionOutcome.modifyReturn(42));
+        framework.registerCallInterceptor("modify-prefix", matcher, MixinPhase.BEFORE_TARGET, 12,
+                "composed", "(Ljava/lang/String;)Ljava/lang/String;", HookKind.MODIFY_ARG,
+                self, "staticPrefix", "(Ljava/lang/String;)Ljava/lang/String;", 0,
+                context -> InterceptionOutcome.modifyReturn("ADJ"));
+
+        framework.registerInterceptor("head-constructor", matcher, MixinPhase.BEFORE_TARGET, 13,
+                "<init>", "()V", HookKind.HEAD,
+                context -> InterceptionOutcome.passThrough());
     }
 
     private void runSingleThreadObservations(WeaveFramework framework, AtomicBoolean cancelNext,
@@ -182,6 +195,11 @@ public final class SyntheticVerificationRunner {
             failures.add("target instantiation failed: " + e.getMessage());
             return;
         }
+
+        // Constructor HEAD: the <init> entry hook fired during instantiation.
+        InterceptionObservation ctorObs = InterceptorDispatcher.last("head-constructor");
+        check("constructor HEAD hook fired on <init>", true,
+                ctorObs != null && "HEAD".equals(ctorObs.phase()));
 
         // Accessor: instance getter reads the private field.
         int durability = (int) invoke(target, instance, GET_INST);
@@ -251,6 +269,20 @@ public final class SyntheticVerificationRunner {
         // THROW: callback swallows the exception and supplies a replacement return.
         String recovered = (String) invoke(target, instance, "riskyText");
         check("THROW swallowed with replacement return", "recovered", recovered);
+
+        // REDIRECT: internal virtual call is skipped and the callback supplies the result.
+        int redirected = (int) invoke(target, instance, "scaled", 5);
+        check("REDIRECT returns callback replacement", 42, redirected);
+        InterceptionObservation redirectObs = InterceptorDispatcher.last("redirect-multiply");
+        check("REDIRECT captured receiver and argument", true,
+                redirectObs != null && redirectObs.arguments().size() == 2);
+
+        // MODIFY_ARG: internal static call proceeds with the callback-adjusted argument.
+        String composed = (String) invoke(target, instance, "composed", "x");
+        check("MODIFY_ARG proceeds with adjusted argument", "static:ADJ", composed);
+        InterceptionObservation modifyObs = InterceptorDispatcher.last("modify-prefix");
+        check("MODIFY_ARG captured original argument", "x",
+                modifyObs == null ? null : modifyObs.capturedReturn());
 
         // Bounded observation log: shrink retention and confirm oldest entries evict.
         int savedCapacity = InterceptorDispatcher.capacity();

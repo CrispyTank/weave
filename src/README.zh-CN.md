@@ -28,12 +28,12 @@
 ## 状态
 
 - 核心管线：在 JDK 17 基线下经 `scripts/check.sh` 编译干净（`--release 17`
-  `-Xlint:all`）；runner 在隔离加载器内对合成目标端到端跑通（27/27 观测，
+  `-Xlint:all`）；runner 在隔离加载器内对合成目标端到端跑通（37/37 观测，
   含 8 线程并发探针）。
 - 演示 POJO：已编译并通过运行时冒烟测试（JDK 17，18/18 冒烟检查通过）；
   未对其施加任何 Weave 转换。
 - 计划测试断言：**尚未执行**。占位类可编译，但没有 JUnit 断言被加载或运行。
-- 延后：WRAP 钩子（NOT EXECUTED）、真实 Minecraft/模组加载器运行时、重载重定义。
-  见 `docs/orchestration/W-1.0-FINDINGS.md`。
+- 延后：WRAP 嵌套调用包裹、`@ModifyVariable`、字段访问重定向、shadow 绑定、
+  `@WrapOperation`、真实 Minecraft/模组加载器运行时、重载重定义。
 - 计划断言、测试面与演示目标映射，见
   `docs/orchestration/W-001-HARNESS-CONTRACT.md`。

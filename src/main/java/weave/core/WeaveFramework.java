@@ -92,8 +92,41 @@ public final class WeaveFramework {
     public void registerInterceptor(String id, TargetMatcher matcher, MixinPhase phase, int order,
                                     String methodName, String methodDescriptor, HookKind hookKind,
                                     InterceptorCallback callback) {
-        interceptorBindings.add(new InterceptorBinding(id, matcher, phase, order, methodName,
+        interceptorBindings.add(InterceptorBinding.of(id, matcher, phase, order, methodName,
                 methodDescriptor, hookKind, callback));
+        List<String> argumentDescriptors = Arrays.stream(Type.getArgumentTypes(methodDescriptor))
+                .map(Type::getDescriptor)
+                .toList();
+        InterceptionContext context = new InterceptionContext(null, methodName, methodDescriptor,
+                hookKind, argumentDescriptors);
+        InterceptorDispatcher.register(id, context, callback);
+    }
+
+    /**
+     * Registers a call-site interceptor (REDIRECT or MODIFY_ARG): an internal
+     * call matched by owner/name/descriptor inside the target method.
+     *
+     * @param id               stable registration identity
+     * @param matcher          predicate selecting the target types
+     * @param phase            coarse phase relative to target behavior
+     * @param order            fine order within the phase
+     * @param methodName       enclosing target method name
+     * @param methodDescriptor enclosing target method descriptor
+     * @param hookKind         {@link HookKind#REDIRECT} or {@link HookKind#MODIFY_ARG}
+     * @param callOwner        internal-call declaring class internal name
+     * @param callName         internal-call method name
+     * @param callDescriptor    internal-call JVM descriptor
+     * @param callArgIndex     zero-based matched argument index for MODIFY_ARG, or -1
+     * @param callback         host-side handler
+     */
+    public void registerCallInterceptor(String id, TargetMatcher matcher, MixinPhase phase,
+                                        int order, String methodName, String methodDescriptor,
+                                        HookKind hookKind, String callOwner, String callName,
+                                        String callDescriptor, int callArgIndex,
+                                        InterceptorCallback callback) {
+        interceptorBindings.add(new InterceptorBinding(id, matcher, phase, order, methodName,
+                methodDescriptor, hookKind, callback, callOwner, callName, callDescriptor,
+                callArgIndex));
         List<String> argumentDescriptors = Arrays.stream(Type.getArgumentTypes(methodDescriptor))
                 .map(Type::getDescriptor)
                 .toList();

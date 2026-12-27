@@ -19,6 +19,13 @@ public class SyntheticModItem {
     private static int staticUses = 0;
     private final StringBuilder history = new StringBuilder();
 
+    /**
+     * Explicit no-arg constructor retained so a HEAD hook can be injected into
+     * the synthetic target's {@code <init>}.
+     */
+    public SyntheticModItem() {
+    }
+
     private int multiplyBy(int factor) {
         return instanceDurability * factor;
     }
@@ -81,5 +88,27 @@ public class SyntheticModItem {
      */
     public String riskyText() {
         throw new IllegalStateException("boom-text");
+    }
+
+    /**
+     * Internal virtual call to {@link #multiplyBy(int)}; the matched call is a
+     * REDIRECT probe target.
+     *
+     * @param factor factor supplied to the internal call
+     * @return the internal call's result
+     */
+    public int scaled(int factor) {
+        return multiplyBy(factor);
+    }
+
+    /**
+     * Internal static call to {@link #staticPrefix(String)}; the matched call
+     * is a MODIFY_ARG probe target.
+     *
+     * @param label label passed to the internal call
+     * @return the internal call's result
+     */
+    public String composed(String label) {
+        return staticPrefix(label);
     }
 }

@@ -2,6 +2,7 @@ package weave.core;
 
 import org.objectweb.asm.ClassReader;
 import weave.internal.AccessorTransformer;
+import weave.internal.CallSiteInterceptorTransformer;
 import weave.internal.InterceptorTransformer;
 import weave.internal.InvokerTransformer;
 import weave.registry.AccessorBinding;
@@ -83,8 +84,10 @@ public final class TransformPipeline {
         }
         for (InterceptorBinding binding : interceptorBindings) {
             if (binding.matcher().matches(target)) {
-                entries.add(new PipelineEntry(binding.phase(), binding.order(),
-                        new InterceptorTransformer(binding)));
+                Transformer transformer = binding.isCallSite()
+                        ? new CallSiteInterceptorTransformer(binding)
+                        : new InterceptorTransformer(binding);
+                entries.add(new PipelineEntry(binding.phase(), binding.order(), transformer));
             }
         }
 

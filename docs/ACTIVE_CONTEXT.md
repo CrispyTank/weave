@@ -7,24 +7,28 @@ Last rewritten: 2026-12-27
 
 ## Current Focus
 
-Incremental hardening on the W-1.0 core (ASM-backed pipeline, synthetic MC-mod-like target in an
-isolated loader, ADR-0004). This round added a bounded observation log (oldest evicted past
-capacity, configurable via `capacity()`/`setCapacity(int)`) and a THROW hook: the generated
-body wraps in a try/catch `Throwable`; the callback receives the escaping exception and may
-rethrow it unchanged or swallow it with a replacement return. Runner reports 32/32 observations,
-8-thread concurrency probe green; gate compiles clean on `--release 17 -Xlint:all`. W-1.1 adapter
-integration is jointly verified against the loader repo (`github.com/CrispyTank/we_loader`, loader
-2.0.0 main `53ba8d9`): offline build.sh compiles WE + weave clean and `TestSuite` reports 234
-CHECK OK / 0 fail. SPI/adapter unchanged; vendor sources match this tree at pinned `9fd209a`.
-Real Minecraft runtime injection through the weave pipeline remains unverified.
+W-2.0 injector expansion on the ASM-backed core (synthetic MC-mod-like target in an isolated
+loader, ADR-0004). This round added REDIRECT and MODIFY_ARG call-site interceptors: a generated
+stub carrying the original call descriptor swaps the matched internal invoke; the redirect stub
+returns the callback's replacement and skips the original call, the modify-argument stub proceeds
+with the callback-adjusted argument. HEAD hooks also apply to constructors (`<init>`). Earlier
+rounds delivered the bounded observation log and THROW exception hook. Runner reports 37/37
+observations, 8-thread concurrency probe green; gate compiles clean on `--release 17 -Xlint:all`.
+W-1.1 adapter integration is jointly verified against the loader repo
+(`github.com/CrispyTank/we_loader`, loader 2.0.0 main `53ba8d9`): offline build.sh compiles WE +
+weave clean and `TestSuite` reports 234 CHECK OK / 0 fail. SPI/adapter unchanged; vendor sources
+match this tree at pinned `9fd209a`. Real Minecraft runtime injection through the weave pipeline
+remains unverified.
 
 ## Live / Waiting Workstreams
 
 | Workstream | State | Waiting on |
 | --- | --- | --- |
 | W-1.0 core pipeline | Closed, pushed to GitHub main | None |
-| Bounded log + THROW hook | This round, gate 0 / runner 32/32 | Real MC jar/mod target |
+| Bounded log + THROW hook | Closed, gate 0 / runner green | Real MC jar/mod target |
+| REDIRECT / MODIFY_ARG + constructor HEAD | This round, gate 0 / runner 37/37 | Real MC jar/mod target |
 | N5 SafeClassWriter parent resolution | Open, not started | ClassBytesSource-backed superclass map without host class loading |
+| ModifyVariable / WrapOperation / shadow / field redirect | Open, not started | Target bytecode slots and field-access matching |
 | W-1.1 loader integration | Joint build/adapter verified in loader repo | Real MC jar/mod target; cross-surface mixin behavior conflicts |
 | Harness suite | Proposed | Core API + pipeline; assertions behind the validity gate |
 
